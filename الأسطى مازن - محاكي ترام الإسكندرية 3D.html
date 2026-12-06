@@ -1,0 +1,1979 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>الأسطى مازن - محاكي ترام الإسكندرية 3D</title>
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- تحميل خط Cairo و Tajawal للواجهة العربية الأصيلة -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+    <!-- تحميل مكتبة Three.js ثلاثية الأبعاد -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Cairo', 'Tajawal', sans-serif;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b132b;
+        }
+        #game-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+        /* تأثيرات زجاجية للواجهة */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+        .glass-light {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+        }
+        /* أزرار التحكم التفاعلية */
+        .control-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+        .control-btn:active {
+            transform: scale(0.93) translateY(2px);
+        }
+        /* شريط التمرير المخصص للسرعة */
+        input[type=range].throttle-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+        }
+        input[type=range].throttle-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 34px;
+            width: 34px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            border: 3px solid #fff;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.8);
+            margin-top: -11px;
+        }
+        input[type=range].throttle-slider::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 12px;
+            cursor: pointer;
+            background: linear-gradient(90deg, #ef4444 0%, #334155 35%, #10b981 100%);
+            border-radius: 999px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        /* شريط التمرير للقوائم */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(245, 158, 11, 0.6);
+            border-radius: 10px;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 12px rgba(245, 158, 11, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+        .bell-pulse {
+            animation: pulse-ring 1.5s infinite;
+        }
+    </style>
+</head>
+<body class="text-white overflow-hidden">
+
+    <!-- عنصر الرسم ثلاثي الأبعاد -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- شاشة البداية الرئيسية -->
+    <div id="start-screen" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-gradient-to-br from-slate-950/90 via-blue-950/85 to-slate-900/90 backdrop-blur-md overflow-y-auto">
+        <div class="glass-panel w-full max-w-5xl rounded-3xl p-5 sm:p-8 border border-amber-500/30 shadow-2xl my-auto">
+            <!-- الهيدر وشعار اللعبة -->
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs sm:text-sm font-bold mb-2">
+                    <span>🚋</span>
+                    <span>تراث عروس البحر المتوسط • محاكاة واقعية 3D</span>
+                </div>
+                <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-l from-amber-300 via-yellow-400 to-orange-500 drop-shadow-md">
+                    الأسطى مازن
+                </h1>
+                <p class="text-slate-300 text-sm sm:text-lg font-semibold mt-1">
+                    محاكي قيادة ترام الإسكندرية الكامل — جميع الخطوط والمحطات
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+                <!-- القسم 1: اختيار الترام -->
+                <div class="bg-slate-900/70 rounded-2xl p-4 border border-white/10">
+                    <h2 class="text-lg font-bold text-amber-400 mb-3 flex items-center gap-2">
+                        <span>🚃</span> 1. اختر الترام المفضل لديك
+                    </h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5" id="tram-selector-cards">
+                        <!-- الترام الأحمر -->
+                        <div onclick="selectTramPreset('red')" id="card-tram-red" class="tram-card cursor-pointer rounded-xl p-3 border-2 border-amber-400 bg-gradient-to-l from-red-950/80 to-slate-800/90 flex items-center justify-between transition hover:scale-[1.01]">
+                            <div class="flex items-center gap-3">
+                                <div class="w-12 h-12 rounded-xl bg-gradient-to-b from-stone-100 via-red-600 to-blue-900 border-2 border-white/40 flex items-center justify-center font-black text-white shadow-lg text-sm">
+                                    601
+                                </div>
+                                <div>
+                                    <div class="font-bold text-white text-sm sm:text-base">الترام الحمراء الكلاسيكية (٦٠١)</div>
+                                    <div class="text-xs text-slate-300">أحمر وأبيض وقاعدة زرقاء • بانتوجراف حديدي • تراثية</div>
+                                </div>
+                            </div>
+                            <span class="check-badge text-amber-400 text-xl font-bold">✔</span>
+                        </div>
+
+                        <!-- الترام الأصفر -->
+                        <div onclick="selectTramPreset('yellow')" id="card-tram-yellow" class="tram-card cursor-pointer rounded-xl p-3 border-2 border-white/10 bg-slate-800/60 flex items-center justify-between transition hover:scale-[1.01]">
+                            <div class="flex items-center gap-3">
+                                <div class="w-12 h-12 rounded-xl bg-gradient-to-b from-stone-200 via-amber-400 to-amber-500 border-2 border-white/40 flex items-center justify-center font-black text-slate-900 shadow-lg text-sm">
+                                    900
+                                </div>
+                                <div>
+                                    <div class="font-bold text-white text-sm sm:text-base">الترام الصفراء - ترام المدينة (٩٠٠)</div>
+                                    <div class="text-xs text-slate-300">أصفر زاهي وسقف رمادي • مرنة وسريعة في الشوارع</div>
+                                </div>
+                            </div>
+                            <span class="check-badge text-amber-400 text-xl font-bold hidden">✔</span>
+                        </div>
+
+                        <!-- الترام الأزرق -->
+                        <div onclick="selectTramPreset('blue')" id="card-tram-blue" class="tram-card cursor-pointer rounded-xl p-3 border-2 border-white/10 bg-slate-800/60 flex items-center justify-between transition hover:scale-[1.01]">
+                            <div class="flex items-center gap-3">
+                                <div class="w-12 h-12 rounded-xl bg-gradient-to-b from-blue-600 via-white to-blue-700 border-2 border-white/40 flex items-center justify-center font-black text-blue-950 shadow-lg text-sm">
+                                    197
+                                </div>
+                                <div>
+                                    <div class="font-bold text-white text-sm sm:text-base">الترام الزرقاء السريعة (١٩٧ / ١١١١)</div>
+                                    <div class="text-xs text-slate-300">عربتان متصلتان • أزرق وأبيض • سعة ركاب مضاعفة</div>
+                                </div>
+                            </div>
+                            <span class="check-badge text-amber-400 text-xl font-bold hidden">✔</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- القسم 2: اختيار الخط ونظام اللعب -->
+                <div class="bg-slate-900/70 rounded-2xl p-4 border border-white/10 flex flex-col justify-between">
+                    <div>
+                        <h2 class="text-lg font-bold text-cyan-400 mb-3 flex items-center gap-2">
+                            <span>🗺️</span> 2. اختر خط السير في الإسكندرية
+                        </h2>
+                        <div class="space-y-2.5" id="line-selector-cards">
+                            <!-- خط الرمل -->
+                            <div onclick="selectLinePreset('raml')" id="card-line-raml" class="line-card cursor-pointer rounded-xl p-3 border-2 border-cyan-400 bg-cyan-950/50 transition">
+                                <div class="flex justify-between items-center">
+                                    <span class="font-bold text-white text-sm sm:text-base">🔵 خط الرمل (محطة الرمل ↔ فيكتوريا)</span>
+                                    <span class="text-xs bg-cyan-500/30 text-cyan-200 px-2 py-0.5 rounded-full">23 محطة</span>
+                                </div>
+                                <p class="text-xs text-slate-300 mt-1">محطة الرمل، الأزاريطة، الشاطبي، الإبراهيمية، سبورتنج، سيدي جابر، رشدي، بولكلي، باكوس، لوران، سيدي بشر، فيكتوريا.</p>
+                            </div>
+
+                            <!-- خط محرم بيه -->
+                            <div onclick="selectLinePreset('moharam')" id="card-line-moharam" class="line-card cursor-pointer rounded-xl p-3 border-2 border-white/10 bg-slate-800/60 transition">
+                                <div class="flex justify-between items-center">
+                                    <span class="font-bold text-white text-sm sm:text-base">🟡 خط محرم بيه والنزهة (محطة مصر ↔ النزهة)</span>
+                                    <span class="text-xs bg-amber-500/30 text-amber-200 px-2 py-0.5 rounded-full">9 محطات</span>
+                                </div>
+                                <p class="text-xs text-slate-300 mt-1">محطة مصر، الشلالات، باب شرق، محرم بيه، غربال، الحضرة القبلية، الحضرة البحرية، سموحة، النزهة.</p>
+                            </div>
+
+                            <!-- خط بحري ورأس التين -->
+                            <div onclick="selectLinePreset('bahary')" id="card-line-bahary" class="line-card cursor-pointer rounded-xl p-3 border-2 border-white/10 bg-slate-800/60 transition">
+                                <div class="flex justify-between items-center">
+                                    <span class="font-bold text-white text-sm sm:text-base">🔴 خط بحري ورأس التين (المنشية ↔ رأس التين)</span>
+                                    <span class="text-xs bg-red-500/30 text-red-200 px-2 py-0.5 rounded-full">5 محطات</span>
+                                </div>
+                                <p class="text-xs text-slate-300 mt-1">محطة الرمل، المنشية، السبع بنات، الجمرك، رأس التين.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- اختيار الوقت والجو -->
+                    <div class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs sm:text-sm font-bold text-slate-300">☀️ توقيت الرحلة:</span>
+                        <div class="flex gap-1.5">
+                            <button onclick="setWeatherTime('day')" id="time-btn-day" class="time-btn px-3 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950">نهار مشمس</button>
+                            <button onclick="setWeatherTime('sunset')" id="time-btn-sunset" class="time-btn px-3 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">غروب إسكندرية</button>
+                            <button onclick="setWeatherTime('night')" id="time-btn-night" class="time-btn px-3 py-1 rounded-lg text-xs font-bold bg-slate-800 text-slate-300">ليل وأضواء</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- زر الانطلاق -->
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button onclick="startGame()" class="w-full sm:w-auto px-10 py-4 rounded-2xl bg-gradient-to-l from-amber-500 via-orange-500 to-red-500 hover:from-amber-400 hover:to-orange-400 text-white font-black text-lg sm:text-xl shadow-xl shadow-orange-600/30 transition transform hover:scale-105 active:scale-95 flex items-center justify-center gap-3 cursor-pointer">
+                    <span>🔔</span>
+                    <span>توكل على الله يا أسطى مازن — ابدأ القيادة!</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- واجهة اللعب العلوية (HUD) -->
+    <div id="hud-overlay" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-2.5 sm:p-4">
+        
+        <!-- الشريط العلوي: بيانات المحطة، السرعة، التذاكر، والأزرار السريعة -->
+        <div class="flex flex-wrap items-start justify-between gap-2 pointer-events-auto">
+            
+            <!-- لوحة المحطة الحالية والقادمة -->
+            <div class="glass-panel rounded-2xl p-2.5 sm:p-3.5 flex items-center gap-3 max-w-full sm:max-w-md border-r-4 border-amber-400">
+                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-amber-500/20 border border-amber-400/50 flex flex-col items-center justify-center shrink-0">
+                    <span class="text-[10px] text-amber-300 font-bold">ترام</span>
+                    <span id="hud-tram-num" class="text-base sm:text-lg font-black text-white leading-none">601</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2">
+                        <span id="hud-line-badge" class="text-[10px] sm:text-xs px-2 py-0.5 rounded-md bg-cyan-600/80 text-white font-bold truncate">خط الرمل</span>
+                        <span id="hud-dist-next" class="text-xs text-amber-300 font-bold">باقي 250 م</span>
+                    </div>
+                    <div class="text-sm sm:text-lg font-black text-white truncate mt-0.5">
+                        المحطة القادمة: <span id="hud-next-station" class="text-amber-400">الأزاريطة</span>
+                    </div>
+                    <!-- شريط تقدم المسافة للمحطة -->
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full mt-1.5 overflow-hidden">
+                        <div id="hud-station-progress" class="h-full bg-gradient-to-l from-amber-400 to-emerald-400 transition-all duration-200" style="width: 15%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- لوحة الركاب والأجرة والنقاط -->
+            <div class="glass-panel rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex items-center gap-3 sm:gap-5">
+                <div class="text-center">
+                    <div class="text-[10px] sm:text-xs text-slate-400 font-bold">الركاب بالداخل</div>
+                    <div class="text-sm sm:text-lg font-black text-emerald-400 flex items-center justify-center gap-1">
+                        <span>👥</span>
+                        <span id="hud-passengers">12</span><span class="text-xs text-slate-400">/40</span>
+                    </div>
+                </div>
+                <div class="h-7 w-px bg-white/15"></div>
+                <div class="text-center">
+                    <div class="text-[10px] sm:text-xs text-slate-400 font-bold">حصيلة التذاكر</div>
+                    <div class="text-sm sm:text-lg font-black text-amber-400 flex items-center justify-center gap-1">
+                        <span>🎟️</span>
+                        <span id="hud-money">0</span> <span class="text-xs">ج.م</span>
+                    </div>
+                </div>
+                <div class="h-7 w-px bg-white/15 hidden sm:block"></div>
+                <div class="text-center hidden sm:block">
+                    <div class="text-[10px] sm:text-xs text-slate-400 font-bold">تقييم الأسطى</div>
+                    <div id="hud-rating" class="text-sm sm:text-lg font-black text-cyan-300">⭐ 100%</div>
+                </div>
+            </div>
+
+            <!-- أزرار القائمة والخريطة وتغيير الترام والوقت -->
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <button onclick="toggleMapModal()" class="control-btn glass-panel hover:bg-slate-800 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-cyan-300 flex items-center gap-1.5 cursor-pointer" title="خريطة محطات الإسكندرية">
+                    <span>🗺️</span>
+                    <span class="hidden md:inline">خريطة الإسكندرية</span>
+                </button>
+                <button onclick="toggleGarageModal()" class="control-btn glass-panel hover:bg-slate-800 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-amber-300 flex items-center gap-1.5 cursor-pointer" title="تغيير الترام أو الخط بحرية">
+                    <span>🚃</span>
+                    <span class="hidden md:inline">تبديل الترام/الخط</span>
+                </button>
+                <button onclick="cycleWeatherTime()" class="control-btn glass-panel hover:bg-slate-800 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-purple-300 flex items-center gap-1 cursor-pointer" title="تغيير وقت اليوم">
+                    <span id="hud-time-icon">☀️</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- رسائل التنبيه التفاعلية في المنتصف (مثل: وصلت المحطة، افتح الأبواب، تقييم التوقف) -->
+        <div class="flex flex-col items-center justify-center my-auto pointer-events-none gap-2">
+            <div id="toast-banner" class="hidden glass-panel border-2 border-amber-400/80 px-5 py-2.5 rounded-2xl text-center shadow-2xl transform transition-all duration-300">
+                <div id="toast-title" class="text-base sm:text-xl font-black text-amber-300">وصلت محطة سيدي جابر!</div>
+                <div id="toast-subtitle" class="text-xs sm:text-sm text-white font-semibold mt-0.5">افتح الأبواب لنزول وصعود الركاب</div>
+            </div>
+
+            <!-- شريط تحميل/نزول الركاب عند فتح الأبواب -->
+            <div id="boarding-panel" class="hidden glass-panel border border-emerald-400/60 px-5 py-3 rounded-2xl w-72 sm:w-80 text-center">
+                <div class="flex justify-between text-xs font-bold mb-1">
+                    <span class="text-emerald-300">🚪 الأبواب مفتوحة — جاري تبديل الركاب</span>
+                    <span id="boarding-percent" class="text-white">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="boarding-bar" class="h-full bg-gradient-to-l from-emerald-400 to-cyan-400 transition-all duration-150" style="width: 0%;"></div>
+                </div>
+                <div id="boarding-stats" class="text-[11px] text-slate-300 mt-1">ينزل: 0 | يصعد: 0</div>
+            </div>
+        </div>
+
+        <!-- لوحة التحكم السفلية (العداد، ذراع السرعة، الجرس، الأبواب، الكاميرا) -->
+        <div class="flex flex-col md:flex-row items-center justify-between gap-2.5 pointer-events-auto">
+            
+            <!-- اليمين: عداد السرعة ومؤشرات الحالة -->
+            <div class="glass-panel rounded-2xl p-3 flex items-center gap-4 w-full md:w-auto justify-between md:justify-start">
+                <!-- عداد السرعة الدائري -->
+                <div class="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-slate-950 border-4 border-slate-700 flex flex-col items-center justify-center shadow-inner shrink-0">
+                    <span id="speed-value" class="text-2xl sm:text-3xl font-black text-white leading-none">0</span>
+                    <span class="text-[10px] text-amber-400 font-bold mt-0.5">كم/ساعة</span>
+                    <!-- مؤشر حالة الأبواب -->
+                    <span id="door-status-pill" class="mt-1 px-2 py-0.2 rounded-full text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                        مغلقة 🔒
+                    </span>
+                </div>
+
+                <!-- ذراع التحكم في السرعة والفرامل (Throttle / Brake) -->
+                <div class="flex-1 md:w-56">
+                    <div class="flex justify-between text-xs font-bold mb-1.5">
+                        <span class="text-red-400">فرامل 🛑</span>
+                        <span id="throttle-label" class="text-amber-300">وضع التوقف (N)</span>
+                        <span class="text-emerald-400">انطلاق ⚡</span>
+                    </div>
+                    <input type="range" id="throttle-slider" min="-100" max="100" value="0" class="throttle-slider w-full" oninput="onThrottleInput(this.value)">
+                    <div class="flex justify-between gap-1.5 mt-2">
+                        <button onclick="setThrottlePreset(-100)" class="control-btn flex-1 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-600 text-xs font-bold text-white cursor-pointer">فرملة كاملة</button>
+                        <button onclick="setThrottlePreset(0)" class="control-btn flex-1 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white cursor-pointer">مور (0)</button>
+                        <button onclick="setThrottlePreset(65)" class="control-btn flex-1 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-600 text-xs font-bold text-white cursor-pointer">سرعة متوسطة</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- الوسط: الخريطة المصغرة (Mini-Map) -->
+            <div onclick="toggleMapModal()" class="hidden lg:flex glass-panel rounded-2xl p-2 items-center gap-3 cursor-pointer hover:border-cyan-400/60 transition" title="اضغط لفتح خريطة الإسكندرية الكاملة">
+                <canvas id="minimap-canvas" width="220" height="76" class="rounded-xl bg-slate-950/90 border border-white/10"></canvas>
+            </div>
+
+            <!-- اليسار: أزرار التفاعل (الجرس، الأبواب، الكاميرا، الكشاف) -->
+            <div class="glass-panel rounded-2xl p-2.5 flex items-center justify-center gap-2 w-full md:w-auto">
+                <!-- زر جرس الترام الكلاسيكي -->
+                <button onclick="ringTramBell()" id="btn-bell" class="control-btn bell-pulse flex-1 md:flex-initial px-3.5 py-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 font-black text-xs sm:text-sm flex flex-col items-center justify-center gap-0.5 cursor-pointer">
+                    <span class="text-lg sm:text-xl">🔔</span>
+                    <span>الجرس</span>
+                </button>
+
+                <!-- زر فتح/غلق الأبواب -->
+                <button onclick="toggleDoors()" id="btn-doors" class="control-btn flex-1 md:flex-initial px-3.5 py-3 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 text-white font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-0.5 cursor-pointer">
+                    <span class="text-lg sm:text-xl">🚪</span>
+                    <span id="btn-doors-text">فتح الأبواب</span>
+                </button>
+
+                <!-- زر تبديل الكاميرا (كابينة / خارجي / علوي) -->
+                <button onclick="cycleCameraMode()" id="btn-camera" class="control-btn flex-1 md:flex-initial px-3.5 py-3 rounded-xl bg-gradient-to-b from-cyan-500 to-blue-700 text-white font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-0.5 cursor-pointer">
+                    <span class="text-lg sm:text-xl">🎥</span>
+                    <span id="btn-camera-text">منظور الكابينة</span>
+                </button>
+
+                <!-- زر الكشاف الأمامي -->
+                <button onclick="toggleHeadlight()" id="btn-light" class="control-btn flex-1 md:flex-initial px-3 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-amber-300 font-bold text-xs sm:text-sm flex flex-col items-center justify-center gap-0.5 cursor-pointer">
+                    <span class="text-lg sm:text-xl">💡</span>
+                    <span>الكشاف</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة خريطة الإسكندرية الكاملة التفاعلية -->
+    <div id="map-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-4xl max-h-[90vh] rounded-3xl p-5 flex flex-col border border-cyan-500/40">
+            <div class="flex items-center justify-between pb-3 border-b border-white/15">
+                <div>
+                    <h3 class="text-xl sm:text-2xl font-black text-cyan-400 flex items-center gap-2">
+                        <span>🗺️</span> خريطة خطوط ومحطات ترام الإسكندرية الكاملة
+                    </h3>
+                    <p class="text-xs text-slate-300">اضغط على أي محطة للانتقال الفوري إليها أو استعراض مسار الرحلة</p>
+                </div>
+                <button onclick="toggleMapModal()" class="w-10 h-10 rounded-xl bg-red-500/20 hover:bg-red-500/40 text-red-300 font-black text-lg cursor-pointer">✕</button>
+            </div>
+
+            <!-- أزرار تصفية الخطوط داخل الخريطة -->
+            <div class="flex flex-wrap gap-2 my-3">
+                <button onclick="renderFullMap('raml')" class="px-3.5 py-1.5 rounded-xl bg-cyan-600 text-white text-xs sm:text-sm font-bold cursor-pointer">🔵 خط الرمل (الرمل ↔ فيكتوريا)</button>
+                <button onclick="renderFullMap('moharam')" class="px-3.5 py-1.5 rounded-xl bg-amber-600 text-white text-xs sm:text-sm font-bold cursor-pointer">🟡 خط محرم بيه (محطة مصر ↔ النزهة)</button>
+                <button onclick="renderFullMap('bahary')" class="px-3.5 py-1.5 rounded-xl bg-red-600 text-white text-xs sm:text-sm font-bold cursor-pointer">🔴 خط بحري (المنشية ↔ رأس التين)</button>
+            </div>
+
+            <!-- عرض الخريطة البصرية وقائمة المحطات -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 overflow-y-auto flex-1 pr-1">
+                <div class="bg-slate-950/90 rounded-2xl p-3 border border-white/10 flex flex-col items-center justify-center">
+                    <canvas id="fullmap-canvas" width="380" height="320" class="w-full h-auto rounded-xl"></canvas>
+                    <span class="text-[11px] text-slate-400 mt-2">مخطط شبكة ترام الإسكندرية (الهيئة العامة لنقل الركاب)</span>
+                </div>
+                <div class="bg-slate-900/80 rounded-2xl p-3 border border-white/10 overflow-y-auto max-h-80">
+                    <h4 id="map-line-title" class="font-bold text-amber-400 text-sm mb-2">محطات خط الرمل:</h4>
+                    <div id="map-stations-list" class="space-y-1.5">
+                        <!-- يتم تعبئتها ديناميكياً -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تبديل الترام والخط أثناء اللعب (الورشة / الجراج) -->
+    <div id="garage-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-2xl rounded-3xl p-5 border border-amber-500/40">
+            <div class="flex items-center justify-between pb-3 border-b border-white/15 mb-4">
+                <h3 class="text-xl font-black text-amber-400">🚃 جراج ترام الإسكندرية — العب براحتك</h3>
+                <button onclick="toggleGarageModal()" class="w-9 h-9 rounded-xl bg-red-500/20 text-red-300 font-bold cursor-pointer">✕</button>
+            </div>
+            
+            <p class="text-xs text-slate-300 mb-3">يمكنك تغيير نوع الترام أو الانتقال لأي خط في الإسكندرية في أي لحظة دون خسارة نقاطك:</p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
+                <button onclick="switchTramInGame('red')" class="p-3 rounded-xl bg-red-950/80 border border-red-500/50 hover:border-amber-400 text-center cursor-pointer transition">
+                    <div class="font-black text-white text-base">ترام 601</div>
+                    <div class="text-xs text-red-200">الحمراء الكلاسيكية</div>
+                </button>
+                <button onclick="switchTramInGame('yellow')" class="p-3 rounded-xl bg-amber-950/80 border border-amber-500/50 hover:border-amber-300 text-center cursor-pointer transition">
+                    <div class="font-black text-amber-300 text-base">ترام 900</div>
+                    <div class="text-xs text-amber-100">الصفراء (المدينة)</div>
+                </button>
+                <button onclick="switchTramInGame('blue')" class="p-3 rounded-xl bg-blue-950/80 border border-blue-500/50 hover:border-cyan-300 text-center cursor-pointer transition">
+                    <div class="font-black text-cyan-300 text-base">ترام 197</div>
+                    <div class="text-xs text-blue-100">الزرقاء السريعة (عربتان)</div>
+                </button>
+            </div>
+
+            <div class="space-y-2">
+                <div class="text-xs font-bold text-slate-300">الانتقال إلى خط آخر:</div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <button onclick="switchLineInGame('raml')" class="p-2.5 rounded-xl bg-cyan-900/60 hover:bg-cyan-800 border border-cyan-500/40 text-xs font-bold text-white cursor-pointer">خط الرمل (فيكتوريا)</button>
+                    <button onclick="switchLineInGame('moharam')" class="p-2.5 rounded-xl bg-amber-900/60 hover:bg-amber-800 border border-amber-500/40 text-xs font-bold text-white cursor-pointer">خط محرم بيه والنزهة</button>
+                    <button onclick="switchLineInGame('bahary')" class="p-2.5 rounded-xl bg-red-900/60 hover:bg-red-800 border border-red-500/40 text-xs font-bold text-white cursor-pointer">خط بحري ورأس التين</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // 1. بيانات خطوط ومحطات الإسكندرية الحقيقية
+        // ============================================================================
+        const ALEX_LINES = {
+            raml: {
+                id: 'raml',
+                name: 'خط الرمل (محطة الرمل ↔ فيكتوريا)',
+                shortName: 'خط الرمل',
+                color: '#06b6d4',
+                destinationBanner: 'محطة الرمل - فيكتوريا',
+                routeNumber: '٢',
+                stations: [
+                    'محطة الرمل', 'الأزاريطة', 'الشاطبي', 'الجامعة', 'الإبراهيمية',
+                    'سبورتنج الصغرى', 'سبورتنج الكبرى', 'كليوباترا حمامات', 'كليوباترا الصغرى',
+                    'سيدي جابر المحطة', 'سيدي جابر الشيخ', 'مصطفى كامل', 'رشدي',
+                    'بولكلي', 'الوزارة', 'فلمنج', 'باكوس', 'صفر', 'شدس',
+                    'جناكليس', 'ثروت', 'لوران', 'السرايا', 'سيدي بشر', 'فيكتوريا'
+                ]
+            },
+            moharam: {
+                id: 'moharam',
+                name: 'خط محرم بيه والنزهة (محطة مصر ↔ النزهة)',
+                shortName: 'خط محرم بيه',
+                color: '#f59e0b',
+                destinationBanner: 'محطة مصر - محرم بيه - النزهة',
+                routeNumber: '١١',
+                stations: [
+                    'محطة مصر', 'الشلالات', 'باب شرق', 'محرم بيه', 'غربال',
+                    'الحضرة القبلية', 'الحضرة البحرية', 'سموحة', 'النزهة'
+                ]
+            },
+            bahary: {
+                id: 'bahary',
+                name: 'خط بحري ورأس التين (المنشية ↔ رأس التين)',
+                shortName: 'خط رأس التين',
+                color: '#ef4444',
+                destinationBanner: 'محطة الرمل - المنشية - رأس التين',
+                routeNumber: '٥',
+                stations: [
+                    'محطة الرمل', 'المنشية', 'السبع بنات', 'الجمرك', 'رأس التين'
+                ]
+            }
+        };
+
+        // مواصفات الترامات الثلاثة المستوحاة من صور الإسكندرية الحقيقية
+        const TRAM_PRESETS = {
+            red: {
+                id: 'red',
+                name: 'الترام الحمراء الكلاسيكية',
+                number: '601',
+                arabicNumber: '٦٠١',
+                bodyColor: 0xc8231b,    // أحمر ترام الرمل الأصيل
+                upperColor: 0xf4f1ea,   // أبيض عاجي
+                skirtColor: 0x1d4e89,   // قاعدة زرقاء مميزة كما في الصورة 601
+                roofColor: 0xd6d3cb,
+                cars: 1,
+                maxSpeed: 55,
+                accel: 14,
+                capacity: 40
+            },
+            yellow: {
+                id: 'yellow',
+                name: 'الترام الصفراء (ترام المدينة)',
+                number: '900',
+                arabicNumber: '٩٠٠',
+                bodyColor: 0xf5b800,    // أصفر زاهي كما في ترام 900 و 1226
+                upperColor: 0xf2efe9,   // أبيض كريمي
+                skirtColor: 0xd1d5db,   // صدام فضي/رمادي
+                roofColor: 0x9ca3af,
+                cars: 1,
+                maxSpeed: 50,
+                accel: 16,
+                capacity: 38
+            },
+            blue: {
+                id: 'blue',
+                name: 'الترام الزرقاء السريعة',
+                number: '197',
+                arabicNumber: '١٩٧',
+                bodyColor: 0x1565c0,    // أزرق ترام الرمل كما في 197 و 1111
+                upperColor: 0xf8fafc,   // أبيض ناصع
+                skirtColor: 0x0d47a1,   // أزرق داكن
+                roofColor: 0xe2e8f0,
+                cars: 2,                // عربتان متصلتان
+                maxSpeed: 68,
+                accel: 18,
+                capacity: 75
+            }
+        };
+
+        // ============================================================================
+        // 2. حالة اللعبة (Game State)
+        // ============================================================================
+        const gameState = {
+            started: false,
+            selectedTram: 'red',
+            selectedLine: 'raml',
+            weatherTime: 'day', // day, sunset, night
+            cameraMode: 'cab',  // cab (داخل الكابينة), chase (خارجي حر), top (علوي)
+            
+            // فيزياء وحركة الترام
+            positionZ: 0,       // الموقع على طول القضبان بالمتر
+            speed: 0,           // السرعة الحالية (متر/ثانية)
+            throttle: 0,        // ذراع التحكم (-100 إلى 100)
+            doorsOpen: false,
+            headlightOn: true,
+            
+            // المحطات والركاب
+            stationSpacing: 320, // المسافة بين كل محطة وأخرى (320 متر)
+            currentStationIndex: 0,
+            nextStationIndex: 1,
+            direction: 1,        // 1 ذهاب، -1 عودة
+            passengers: 14,
+            money: 45,
+            rating: 100,
+            
+            // حالة التحميل في المحطة
+            isBoarding: false,
+            boardingProgress: 0,
+            servicedStations: new Set(),
+            lastStoppedStation: -1
+        };
+
+        // ============================================================================
+        // 3. نظام الصوت الواقعي المدمج (Web Audio API) بدون أي ملفات خارجية
+        // ============================================================================
+        class TramAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.motorOsc = null;
+                this.motorGain = null;
+                this.initialized = false;
+            }
+
+            init() {
+                if (this.initialized) return;
+                try {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                    
+                    // محاكاة صوت المحرك الكهربائي للترام
+                    this.motorOsc = this.ctx.createOscillator();
+                    this.motorGain = this.ctx.createGain();
+                    this.motorOsc.type = 'triangle';
+                    this.motorOsc.frequency.value = 55;
+                    this.motorGain.gain.value = 0.0;
+                    
+                    this.motorOsc.connect(this.motorGain);
+                    this.motorGain.connect(this.ctx.destination);
+                    this.motorOsc.start();
+                    this.initialized = true;
+                } catch (e) {
+                    console.warn('AudioContext not supported:', e);
+                }
+            }
+
+            // صوت جرس الترام الكلاسيكي النحاسي (دنج - دنج!)
+            playBell() {
+                this.init();
+                if (!this.ctx) return;
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+
+                const now = this.ctx.currentTime;
+                const playStrike = (timeOffset, freq1, freq2) => {
+                    const osc1 = this.ctx.createOscillator();
+                    const osc2 = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc1.type = 'sine';
+                    osc2.type = 'triangle';
+                    osc1.frequency.setValueAtTime(freq1, now + timeOffset);
+                    osc2.frequency.setValueAtTime(freq2, now + timeOffset);
+
+                    gain.gain.setValueAtTime(0.001, now + timeOffset);
+                    gain.gain.linearRampToValueAtTime(0.35, now + timeOffset + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.0008, now + timeOffset + 1.1);
+
+                    osc1.connect(gain);
+                    osc2.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc1.start(now + timeOffset);
+                    osc2.start(now + timeOffset);
+                    osc1.stop(now + timeOffset + 1.15);
+                    osc2.stop(now + timeOffset + 1.15);
+                };
+
+                // ضربتان متتاليتان للجرس النحاسي السكندري
+                playStrike(0, 1180, 2365);
+                playStrike(0.22, 1180, 2365);
+            }
+
+            // صوت فتح/إغلاق الأبواب الهوائية
+            playDoorSound(opening) {
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(opening ? 180 : 260, now);
+                osc.frequency.linearRampToValueAtTime(opening ? 280 : 140, now + 0.45);
+
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.52);
+            }
+
+            // صوت تذكرة الركاب
+            playTicketChime() {
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.setValueAtTime(1320, now + 0.08);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.26);
+            }
+
+            // تحديث صوت المحرك حسب سرعة الترام
+            updateMotor(speedKmh) {
+                if (!this.initialized || !this.ctx) return;
+                const absSpeed = Math.abs(speedKmh);
+                if (absSpeed < 0.5) {
+                    this.motorGain.gain.setTargetAtTime(0.005, this.ctx.currentTime, 0.1);
+                } else {
+                    const freq = 60 + absSpeed * 3.8;
+                    const vol = Math.min(0.09, 0.015 + (absSpeed / 70) * 0.07);
+                    this.motorOsc.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.08);
+                    this.motorGain.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.08);
+                }
+            }
+        }
+
+        const audioEngine = new TramAudioEngine();
+
+        // ============================================================================
+        // 4. إعداد المشهد ثلاثي الأبعاد (Three.js 3D Engine)
+        // ============================================================================
+        let scene, camera, renderer;
+        let tramGroup, frontDoors = [], pantographGroup;
+        let headlightBeam, headlightBulbMat;
+        let ambientLight, sunLight;
+        let worldChunks = [];
+        let stationMeshes = [];
+        let oncomingTrams = [];
+        let streetCars = [];
+        let cabControllerHandle, cabSpeedNeedle;
+
+        // متغيرات التحكم بالكاميرا الحرة (Orbit)
+        let isDraggingCamera = false;
+        let prevMouseX = 0, prevMouseY = 0;
+        let camOrbitYaw = 0.45;   // زاوية الدوران الأفقية
+        let camOrbitPitch = 0.28; // زاوية الارتفاع
+        let camOrbitDist = 16;    // البعد عن الترام
+
+        function initThreeJS() {
+            const canvas = document.getElementById('game-canvas');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+            scene.fog = new THREE.FogExp2(0x87ceeb, 0.0022);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 900);
+            
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            // الإضاءة الأساسية
+            ambientLight = new THREE.HemisphereLight(0xffffff, 0x444455, 0.85);
+            scene.add(ambientLight);
+
+            sunLight = new THREE.DirectionalLight(0xfff5e4, 1.1);
+            sunLight.position.set(60, 110, 40);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 1024;
+            sunLight.shadow.mapSize.height = 1024;
+            scene.add(sunLight);
+
+            // بناء البيئة السكندرية المستمرة
+            buildEnvironmentChunks();
+            // بناء المحطات على طول الخط
+            buildLineStations();
+            // بناء مجسم الترام المختار
+            buildPlayerTram(gameState.selectedTram);
+            // إضافة ترامات مقابلة وسيارات في الشارع
+            spawnTraffic();
+
+            // أحداث تحريك الكاميرا بالماوس واللمس
+            setupCameraControls(canvas);
+            window.addEventListener('resize', onWindowResize);
+            window.addEventListener('keydown', onKeyDown);
+        }
+
+        // توليد لوحة نصية عالية الدقة باستخدام Canvas لتوضع على الترام والمحطات
+        function createTextTexture(text, bgColor, textColor, width = 512, height = 128, fontSize = 48) {
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+
+            // خلفية اللوحة
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, width, height);
+
+            // إطار جمالي
+            ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(4, 4, width - 8, height - 8);
+
+            // النص العربي الواضح
+            ctx.fillStyle = textColor;
+            ctx.font = `900 ${fontSize}px Cairo, Tajawal, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, width / 2, height / 2 + 4);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            return texture;
+        }
+
+        // بناء مجسم الترام السكندري 3D بتفاصيل دقيقة (601 الأحمر، 900 الأصفر، 197 الأزرق)
+        function buildPlayerTram(presetKey) {
+            if (tramGroup) {
+                scene.remove(tramGroup);
+            }
+            frontDoors = [];
+            tramGroup = new THREE.Group();
+
+            const preset = TRAM_PRESETS[presetKey];
+            const line = ALEX_LINES[gameState.selectedLine];
+
+            const numCars = preset.cars;
+            const carLength = 12.5;
+            const carWidth = 2.65;
+            const carHeight = 3.35;
+
+            for (let c = 0; c < numCars; c++) {
+                const carOffsetZ = -c * (carLength + 1.1);
+                const carGroup = new THREE.Group();
+                carGroup.position.z = carOffsetZ;
+
+                // 1. الشاسيه والعجلات الحديدية
+                const chassisMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.4 });
+                const chassis = new THREE.Mesh(new THREE.BoxGeometry(carWidth - 0.2, 0.45, carLength - 0.4), chassisMat);
+                chassis.position.y = 0.45;
+                carGroup.add(chassis);
+
+                // العجلات
+                const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.15, 16);
+                wheelGeo.rotateZ(Math.PI / 2);
+                const wheelPositions = [
+                    [-1.05, 0.36, 3.8], [1.05, 0.36, 3.8],
+                    [-1.05, 0.36, -3.8], [1.05, 0.36, -3.8]
+                ];
+                wheelPositions.forEach(pos => {
+                    const w = new THREE.Mesh(wheelGeo, chassisMat);
+                    w.position.set(...pos);
+                    carGroup.add(w);
+                });
+
+                // 2. القاعدة السفلية (Skirt / Bumper)
+                const skirtMat = new THREE.MeshStandardMaterial({ color: preset.skirtColor, roughness: 0.5 });
+                const skirt = new THREE.Mesh(new THREE.BoxGeometry(carWidth + 0.04, 0.48, carLength + 0.1), skirtMat);
+                skirt.position.y = 0.72;
+                carGroup.add(skirt);
+
+                // 3. الجسم السفلي الملون (أحمر 601 / أصفر 900 / أزرق 197)
+                const bodyMat = new THREE.MeshStandardMaterial({ color: preset.bodyColor, metalness: 0.25, roughness: 0.35 });
+                const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(carWidth, 1.15, carLength), bodyMat);
+                lowerBody.position.y = 1.52;
+                lowerBody.castShadow = true;
+                carGroup.add(lowerBody);
+
+                // 4. الجزء العلوي والنوافذ (أبيض عاجي مع أعمدة النوافذ)
+                const upperMat = new THREE.MeshStandardMaterial({ color: preset.upperColor, roughness: 0.4 });
+                
+                // أعمدة هيكل النوافذ الجانبية
+                const pillarPositionsZ = [-5.8, -3.8, -1.8, 0.2, 2.2, 4.2, 5.8];
+                pillarPositionsZ.forEach(pz => {
+                    [-carWidth/2 + 0.08, carWidth/2 - 0.08].forEach(px => {
+                        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.25, 0.22), upperMat);
+                        pillar.position.set(px, 2.72, pz);
+                        carGroup.add(pillar);
+                    });
+                });
+
+                // الزجاج الشفاف للنوافذ الجانبية والأمامية (يسمح بالرؤية من داخل الكابينة!)
+                const glassMat = new THREE.MeshPhysicalMaterial({
+                    color: 0xdbeafe,
+                    transparent: true,
+                    opacity: 0.28,
+                    roughness: 0.1,
+                    metalness: 0.1
+                });
+                const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(carWidth - 0.12, 1.15, carLength - 0.3), glassMat);
+                sideGlass.position.y = 2.72;
+                carGroup.add(sideGlass);
+
+                // الإطار العلوي فوق النوافذ
+                const headerBand = new THREE.Mesh(new THREE.BoxGeometry(carWidth + 0.02, 0.35, carLength + 0.05),
+                    presetKey === 'blue' ? bodyMat : upperMat);
+                headerBand.position.y = 3.48;
+                carGroup.add(headerBand);
+
+                // 5. السقف المقوس (Roof)
+                const roofMat = new THREE.MeshStandardMaterial({ color: preset.roofColor, roughness: 0.6 });
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(carWidth - 0.15, 0.25, carLength - 0.2), roofMat);
+                roof.position.y = 3.74;
+                roof.castShadow = true;
+                carGroup.add(roof);
+
+                // 6. لوحة الوجهة المضيئة في المقدمة (مثل: محطة الرمل - فيكتوريا)
+                if (c === 0) {
+                    const bannerBg = presetKey === 'red' ? '#991b1b' : (presetKey === 'blue' ? '#1e40af' : '#1e293b');
+                    const destTex = createTextTexture(line.destinationBanner, bannerBg, '#ffffff', 512, 96, 36);
+                    const destMat = new THREE.MeshBasicMaterial({ map: destTex });
+                    const destBoard = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.36), destMat);
+                    destBoard.position.set(0, 3.48, carLength / 2 + 0.04);
+                    carGroup.add(destBoard);
+
+                    // رقم الترام على الواجهة الأمامية (601 / 900 / 197)
+                    const numBg = '#' + preset.bodyColor.toString(16).padStart(6, '0');
+                    const numTex = createTextTexture(`${preset.arabicNumber}      ${preset.number}`, numBg, '#ffffff', 512, 128, 56);
+                    const numBoard = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.45), new THREE.MeshBasicMaterial({ map: numTex }));
+                    numBoard.position.set(0, 1.65, carLength / 2 + 0.02);
+                    carGroup.add(numBoard);
+
+                    // الكشاف الأمامي الدائري الكلاسيكي في المنتصف
+                    const lampRing = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.24, 0.26, 0.15, 20),
+                        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.2 })
+                    );
+                    lampRing.rotation.x = Math.PI / 2;
+                    lampRing.position.set(0, 1.25, carLength / 2 + 0.03);
+                    carGroup.add(lampRing);
+
+                    headlightBulbMat = new THREE.MeshBasicMaterial({ color: 0xfffae0 });
+                    const lampBulb = new THREE.Mesh(new THREE.CircleGeometry(0.19, 20), headlightBulbMat);
+                    lampBulb.position.set(0, 1.25, carLength / 2 + 0.11);
+                    carGroup.add(lampBulb);
+
+                    // ضوء الكشاف الفعلي على القضبان
+                    headlightBeam = new THREE.SpotLight(0xfff3c4, 2.2, 90, Math.PI / 5, 0.4, 1);
+                    headlightBeam.position.set(0, 1.3, carLength / 2 + 0.2);
+                    headlightBeam.target.position.set(0, 0.2, carLength / 2 + 25);
+                    carGroup.add(headlightBeam);
+                    carGroup.add(headlightBeam.target);
+
+                    // البانتوجراف الحديدي العلوي المتصل بسلك الكهرباء (كما في الصورة 601 و 197)
+                    pantographGroup = new THREE.Group();
+                    pantographGroup.position.set(0, 3.86, 1.5);
+                    const pantoMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.3 });
+                    
+                    const baseFrame = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, 1.6), pantoMat);
+                    pantographGroup.add(baseFrame);
+
+                    const arm1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.35, 0.08), pantoMat);
+                    arm1.position.set(-0.5, 0.65, 0);
+                    arm1.rotation.x = 0.35;
+                    pantographGroup.add(arm1);
+
+                    const arm2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.35, 0.08), pantoMat);
+                    arm2.position.set(0.5, 0.65, 0);
+                    arm2.rotation.x = 0.35;
+                    pantographGroup.add(arm2);
+
+                    const collectorBow = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.07, 0.25), pantoMat);
+                    collectorBow.position.set(0, 1.32, 0.22);
+                    pantographGroup.add(collectorBow);
+
+                    carGroup.add(pantographGroup);
+
+                    // بناء تفاصيل كابينة السائق الداخلية (للمنظور الأول من جوا الكابينة)
+                    buildCabInterior(carGroup, carLength);
+                }
+
+                // 7. الأبواب الجانبية المتحركة (جهة الرصيف - اليمين)
+                const doorMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.4 });
+                const doorFront = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.15, 1.15), doorMat);
+                doorFront.position.set(-carWidth / 2 - 0.02, 1.85, 4.4);
+                carGroup.add(doorFront);
+                frontDoors.push(doorFront);
+
+                const doorRear = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.15, 1.15), doorMat);
+                doorRear.position.set(-carWidth / 2 - 0.02, 1.85, -4.4);
+                carGroup.add(doorRear);
+                frontDoors.push(doorRear);
+
+                // 8. مقاعد الركاب الداخلية
+                const seatMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 });
+                for (let sz = -3.2; sz <= 3.2; sz += 1.3) {
+                    const seatL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.55), seatMat);
+                    seatL.position.set(-0.75, 1.15, sz);
+                    carGroup.add(seatL);
+
+                    const seatR = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.55), seatMat);
+                    seatR.position.set(0.75, 1.15, sz);
+                    carGroup.add(seatR);
+                }
+
+                tramGroup.add(carGroup);
+            }
+
+            tramGroup.position.set(0, 0, gameState.positionZ);
+            scene.add(tramGroup);
+        }
+
+        // تفاصيل كابينة القيادة الداخلية الواقعية (ذراع السرعة، لوحة العدادات، الجرس)
+        function buildCabInterior(carGroup, carLength) {
+            const cabZ = carLength / 2 - 0.85;
+            const dashMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 });
+            
+            // كونسول القيادة
+            const consoleBox = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.85, 0.65), dashMat);
+            consoleBox.position.set(0, 1.35, cabZ);
+            carGroup.add(consoleBox);
+
+            // ذراع التحكم في السرعة (Controller Handle) على اليسار
+            const brassMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.2 });
+            const controllerBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.15, 16), brassMat);
+            controllerBase.position.set(-0.45, 1.82, cabZ);
+            carGroup.add(controllerBase);
+
+            cabControllerHandle = new THREE.Group();
+            cabControllerHandle.position.set(-0.45, 1.9, cabZ);
+            const leverArm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.32), brassMat);
+            leverArm.position.set(0, 0, -0.14);
+            const leverKnob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+            leverKnob.position.set(0, 0.03, -0.28);
+            cabControllerHandle.add(leverArm, leverKnob);
+            carGroup.add(cabControllerHandle);
+
+            // عداد السرعة الداخلي
+            const gaugeBg = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.15, 0.15, 0.04, 20),
+                new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+            );
+            gaugeBg.rotation.x = Math.PI / 3;
+            gaugeBg.position.set(0.1, 1.84, cabZ + 0.05);
+            carGroup.add(gaugeBg);
+
+            cabSpeedNeedle = new THREE.Mesh(
+                new THREE.BoxGeometry(0.02, 0.11, 0.02),
+                new THREE.MeshBasicMaterial({ color: 0xef4444 })
+            );
+            cabSpeedNeedle.position.set(0.1, 1.86, cabZ + 0.06);
+            carGroup.add(cabSpeedNeedle);
+
+            // الجرس النحاسي داخل الكابينة
+            const bellDome = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), brassMat);
+            bellDome.position.set(0.55, 1.8, cabZ);
+            carGroup.add(bellDome);
+        }
+
+        // ============================================================================
+        // 5. بناء شوارع ومباني الإسكندرية وأعمدة الكهرباء
+        // ============================================================================
+        const CHUNK_LENGTH = 80;
+        const NUM_CHUNKS = 14;
+
+        function buildEnvironmentChunks() {
+            worldChunks.forEach(c => scene.remove(c));
+            worldChunks = [];
+
+            const groundMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 }); // أسفلت الشارع
+            const ballastMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.95 }); // حصى القضبان
+            const railMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 });
+            const poleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4 });
+            const wireMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+
+            // ألوان مباني الإسكندرية الكلاسيكية الدافئة
+            const buildingColors = [0xfde68a, 0xfed7aa, 0xfecdd3, 0xe2e8f0, 0xfef3c7, 0xdbeafe];
+
+            for (let i = -2; i < NUM_CHUNKS - 2; i++) {
+                const chunk = new THREE.Group();
+                chunk.position.z = i * CHUNK_LENGTH;
+
+                // أرضية الشارع العريضة
+                const road = new THREE.Mesh(new THREE.PlaneGeometry(75, CHUNK_LENGTH), groundMat);
+                road.rotation.x = -Math.PI / 2;
+                road.receiveShadow = true;
+                chunk.add(road);
+
+                // حرم الترام (المسار المزدوج: ذهاب وعودة)
+                const trackBed = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.12, CHUNK_LENGTH), ballastMat);
+                trackBed.position.set(2.2, 0.06, 0);
+                trackBed.receiveShadow = true;
+                chunk.add(trackBed);
+
+                // القضبان الحديدية الأربعة (خط اللاعب X=0، الخط المقابل X=4.4)
+                [-0.72, 0.72, 3.68, 5.12].forEach(rx => {
+                    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.14, CHUNK_LENGTH), railMat);
+                    rail.position.set(rx, 0.16, 0);
+                    chunk.add(rail);
+                });
+
+                // الفلنكات الخشبية تحت القضبان
+                const tieMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
+                for (let tz = -CHUNK_LENGTH / 2; tz < CHUNK_LENGTH / 2; tz += 1.6) {
+                    const tie = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.08, 0.25), tieMat);
+                    tie.position.set(2.2, 0.11, tz);
+                    chunk.add(tie);
+                }
+
+                // أعمدة الكهرباء والأسلاك العلوية كل 40 متر
+                for (let pz = -20; pz <= 20; pz += 40) {
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 7.2, 10), poleMat);
+                    pole.position.set(2.2, 3.6, pz);
+                    chunk.add(pole);
+
+                    // الذراع العرضي الحامل للأسلاك
+                    const crossArm = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.12, 0.12), poleMat);
+                    crossArm.position.set(2.2, 5.4, pz);
+                    chunk.add(crossArm);
+                }
+
+                // سلك الترام العلوي الممتد فوق الترام
+                const wire1 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, CHUNK_LENGTH, 6), wireMat);
+                wire1.rotation.x = Math.PI / 2;
+                wire1.position.set(0, 5.2, 0);
+                chunk.add(wire1);
+
+                const wire2 = wire1.clone();
+                wire2.position.set(4.4, 5.2, 0);
+                chunk.add(wire2);
+
+                // المباني السكندرية على جانبي الشارع مع شرفات وأشجار نخيل
+                for (let bz = -30; bz <= 30; bz += 20) {
+                    // مباني جهة اليمين (خلف الرصيف)
+                    const hR = 14 + Math.abs(Math.sin(i * 3 + bz)) * 16;
+                    const colR = buildingColors[Math.abs(i + bz) % buildingColors.length];
+                    const bldgR = new THREE.Mesh(
+                        new THREE.BoxGeometry(14, hR, 17),
+                        new THREE.MeshStandardMaterial({ color: colR, roughness: 0.75 })
+                    );
+                    bldgR.position.set(-14.5, hR / 2, bz);
+                    chunk.add(bldgR);
+
+                    // شرفات (بلكونات) سكندرية
+                    for (let by = 4.5; by < hR - 2; by += 3.8) {
+                        const balc = new THREE.Mesh(
+                            new THREE.BoxGeometry(1.1, 0.9, 6),
+                            new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 })
+                        );
+                        balc.position.set(-7.2, by, bz);
+                        chunk.add(balc);
+                    }
+
+                    // مباني جهة اليسار (عبر الشارع)
+                    const hL = 16 + Math.abs(Math.cos(i * 2 + bz)) * 18;
+                    const colL = buildingColors[Math.abs(i * 2 + bz + 1) % buildingColors.length];
+                    const bldgL = new THREE.Mesh(
+                        new THREE.BoxGeometry(15, hL, 17),
+                        new THREE.MeshStandardMaterial({ color: colL, roughness: 0.75 })
+                    );
+                    bldgL.position.set(22, hL / 2, bz);
+                    chunk.add(bldgL);
+
+                    // نخلة إسكندرانية جميلة
+                    const palmGroup = createPalmTree();
+                    palmGroup.position.set(7.8, 0, bz + 8);
+                    chunk.add(palmGroup);
+                }
+
+                scene.add(chunk);
+                worldChunks.push(chunk);
+            }
+        }
+
+        function createPalmTree() {
+            const group = new THREE.Group();
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.3, 6.5, 8),
+                new THREE.MeshStandardMaterial({ color: 0x78350f })
+            );
+            trunk.position.y = 3.25;
+            group.add(trunk);
+
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, side: THREE.DoubleSide });
+            for (let a = 0; a < 6; a++) {
+                const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.8, 4), leafMat);
+                leaf.position.y = 6.5;
+                leaf.rotation.z = 1.1;
+                leaf.rotation.y = (a * Math.PI) / 3;
+                group.add(leaf);
+            }
+            return group;
+        }
+
+        // ============================================================================
+        // 6. بناء أرصفة المحطات ولافتات الأسماء والركاب المنتظرين
+        // ============================================================================
+        function buildLineStations() {
+            stationMeshes.forEach(s => scene.remove(s.group));
+            stationMeshes = [];
+
+            const line = ALEX_LINES[gameState.selectedLine];
+            const platformMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.8 });
+            const curbMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 }); // رصيف أصفر وأسود
+            const canopyMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 });
+
+            line.stations.forEach((stationName, idx) => {
+                const stZ = idx * gameState.stationSpacing;
+                const stGroup = new THREE.Group();
+                stGroup.position.set(0, 0, stZ);
+
+                // رصيف المحطة على يمين الترام (X = -3.4)
+                const platform = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.45, 24), platformMat);
+                platform.position.set(-3.4, 0.22, 0);
+                platform.receiveShadow = true;
+                stGroup.add(platform);
+
+                // حافة الرصيف الصفراء التحذيرية
+                const curb = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.47, 24), curbMat);
+                curb.position.set(-1.65, 0.23, 0);
+                stGroup.add(curb);
+
+                // مظلة المحطة
+                const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 9), canopyMat);
+                canopy.position.set(-3.6, 3.2, 0);
+                stGroup.add(canopy);
+
+                // أعمدة المظلة
+                [-3.8, 3.8].forEach(pz => {
+                    const post = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.1, 0.1, 3.0, 8),
+                        new THREE.MeshStandardMaterial({ color: 0x334155 })
+                    );
+                    post.position.set(-3.6, 1.7, pz);
+                    stGroup.add(post);
+                });
+
+                // لافتة اسم المحطة بالعربية على المظلة (مثلاً: سيدي جابر المحطة، محطة الرمل...)
+                const signTex = createTextTexture(stationName, '#0f172a', '#fbbf24', 512, 128, 44);
+                const signMat = new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide });
+                const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.0), signMat);
+                signBoard.position.set(-2.3, 3.2, 0);
+                signBoard.rotation.y = Math.PI / 2;
+                stGroup.add(signBoard);
+
+                // مجسمات 3D للركاب المنتظرين على الرصيف
+                const passengerMeshes = [];
+                const numWaiting = 3 + (idx % 5);
+                const shirtColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xec4899];
+
+                for (let p = 0; p < numWaiting; p++) {
+                    const person = new THREE.Group();
+                    const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColors[(idx + p) % shirtColors.length] });
+                    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.95, 8), shirtMat);
+                    torso.position.y = 0.95;
+                    const head = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.18, 10, 10),
+                        new THREE.MeshStandardMaterial({ color: 0xfdba74 })
+                    );
+                    head.position.y = 1.62;
+                    person.add(torso, head);
+
+                    const baseX = -2.4 - (p % 2) * 0.9;
+                    const baseZ = -4 + p * 1.8;
+                    person.position.set(baseX, 0.45, baseZ);
+                    stGroup.add(person);
+                    passengerMeshes.push({ mesh: person, baseX, baseZ, boarded: false });
+                }
+
+                scene.add(stGroup);
+                stationMeshes.push({
+                    index: idx,
+                    name: stationName,
+                    z: stZ,
+                    group: stGroup,
+                    passengers: passengerMeshes
+                });
+            });
+        }
+
+        // إضافة ترامات AI مقابلة وسيارات متحركة لإعطاء حياة للشارع السكندري
+        function spawnTraffic() {
+            oncomingTrams.forEach(t => scene.remove(t));
+            streetCars.forEach(c => scene.remove(c));
+            oncomingTrams = [];
+            streetCars = [];
+
+            // 3 ترامات تسير في الاتجاه المقابل (X = 4.4)
+            const colors = [0xc8231b, 0xf5b800, 0x1565c0];
+            for (let i = 0; i < 3; i++) {
+                const aiTram = new THREE.Group();
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.5, 2.8, 11.5),
+                    new THREE.MeshStandardMaterial({ color: colors[i % 3] })
+                );
+                body.position.y = 1.8;
+                const roof = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.4, 0.4, 11.5),
+                    new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+                );
+                roof.position.y = 3.3;
+                aiTram.add(body, roof);
+                aiTram.position.set(4.4, 0, 150 + i * 280);
+                scene.add(aiTram);
+                oncomingTrams.push(aiTram);
+            }
+
+            // سيارات وأجرة إسكندرية الصفراء والسمراء في الشارع الموازي (X = 11)
+            const carColors = [0xfacc15, 0xffffff, 0x1e293b, 0xdc2626];
+            for (let i = 0; i < 6; i++) {
+                const car = new THREE.Group();
+                const chassis = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.9, 0.7, 4.1),
+                    new THREE.MeshStandardMaterial({ color: carColors[i % carColors.length] })
+                );
+                chassis.position.y = 0.55;
+                const cabin = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.65, 0.65, 2.2),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a })
+                );
+                cabin.position.y = 1.15;
+                car.add(chassis, cabin);
+                car.position.set(11.5, 0, -80 + i * 130);
+                scene.add(car);
+                streetCars.push(car);
+            }
+        }
+
+        // ============================================================================
+        // 7. منطق الحركة والفيزياء ونظام الركاب والمحطات
+        // ============================================================================
+        function updateSimulation(dt) {
+            if (!gameState.started) return;
+
+            const preset = TRAM_PRESETS[gameState.selectedTram];
+            const line = ALEX_LINES[gameState.selectedLine];
+
+            // حساب التسارع والفرملة
+            const maxSpeedMs = preset.maxSpeed / 3.6; // تحويل كم/س إلى م/ث
+            if (gameState.doorsOpen) {
+                // لا يمكن التحرك والأبواب مفتوحة
+                gameState.speed = THREE.MathUtils.lerp(gameState.speed, 0, dt * 8);
+            } else {
+                if (gameState.throttle > 0) {
+                    const targetSpeed = (gameState.throttle / 100) * maxSpeedMs;
+                    gameState.speed = THREE.MathUtils.lerp(gameState.speed, targetSpeed, dt * 0.85);
+                } else if (gameState.throttle < 0) {
+                    const brakePower = Math.abs(gameState.throttle / 100) * 14;
+                    if (gameState.speed > 0) {
+                        gameState.speed = Math.max(0, gameState.speed - brakePower * dt);
+                    } else {
+                        gameState.speed = Math.max(-4, gameState.speed - 3 * dt);
+                    }
+                } else {
+                    // انسياب تدريجي (Friction)
+                    gameState.speed = THREE.MathUtils.lerp(gameState.speed, 0, dt * 0.25);
+                }
+            }
+
+            // تحديث موقع الترام على القضبان
+            gameState.positionZ += gameState.speed * dt * gameState.direction;
+            tramGroup.position.z = gameState.positionZ;
+
+            // اهتزاز خفيف واقعي للترام أثناء السير
+            if (Math.abs(gameState.speed) > 0.3) {
+                tramGroup.position.y = Math.sin(performance.now() * 0.025) * 0.015;
+            } else {
+                tramGroup.position.y = 0;
+            }
+
+            // تحريك الأبواب الجانبية بسلاسة
+            const targetDoorOffset = gameState.doorsOpen ? 1.15 : 0;
+            frontDoors.forEach((door, i) => {
+                const dir = i % 2 === 0 ? 1 : -1;
+                const baseZ = i % 2 === 0 ? 4.4 : -4.4;
+                door.position.z = THREE.MathUtils.lerp(door.position.z, baseZ + dir * targetDoorOffset, dt * 6);
+            });
+
+            // تحديث صوت المحرك
+            const speedKmh = Math.abs(gameState.speed * 3.6);
+            audioEngine.updateMotor(speedKmh);
+
+            // تدوير شرائح البيئة اللانهائية حول الترام
+            const totalSpan = NUM_CHUNKS * CHUNK_LENGTH;
+            worldChunks.forEach(chunk => {
+                const relZ = chunk.position.z - gameState.positionZ;
+                if (relZ < -CHUNK_LENGTH * 2.5) {
+                    chunk.position.z += totalSpan;
+                } else if (relZ > totalSpan - CHUNK_LENGTH * 2.5) {
+                    chunk.position.z -= totalSpan;
+                }
+            });
+
+            // تحديث حركة الترامات المقابلة والسيارات
+            oncomingTrams.forEach(ai => {
+                ai.position.z -= 11 * dt;
+                if (ai.position.z < gameState.positionZ - 120) {
+                    ai.position.z = gameState.positionZ + 550 + Math.random() * 200;
+                }
+            });
+            streetCars.forEach(car => {
+                car.position.z += 14 * dt;
+                if (car.position.z > gameState.positionZ + 450) {
+                    car.position.z = gameState.positionZ - 120;
+                }
+            });
+
+            // التحقق من القرب من المحطة القادمة ونظام الركاب
+            handleStationsAndPassengers(dt, speedKmh);
+
+            // تحديث واجهة المستخدم والعدادات
+            updateHUD(speedKmh);
+        }
+
+        function handleStationsAndPassengers(dt, speedKmh) {
+            const line = ALEX_LINES[gameState.selectedLine];
+            const totalStations = line.stations.length;
+            
+            // تحديد أقرب محطة أمامية
+            let nearestIdx = Math.round(gameState.positionZ / gameState.stationSpacing);
+            nearestIdx = THREE.MathUtils.clamp(nearestIdx, 0, totalStations - 1);
+
+            let nextIdx = Math.floor(gameState.positionZ / gameState.stationSpacing) + 1;
+            if (nextIdx >= totalStations) nextIdx = totalStations - 1;
+            gameState.nextStationIndex = nextIdx;
+
+            const stationObj = stationMeshes[nearestIdx];
+            const distToNearest = Math.abs(gameState.positionZ - stationObj.z);
+
+            // إظهار تنبيه عند الاقتراب من الرصيف
+            if (distToNearest < 14 && speedKmh < 2 && !gameState.doorsOpen && !gameState.servicedStations.has(nearestIdx)) {
+                showToast(`وصلت محطة ${stationObj.name}!`, 'اضغط على زر "فتح الأبواب" لنزول وصعود الركاب');
+            }
+
+            // معالجة صعود ونزول الركاب عند فتح الأبواب في المحطة
+            if (gameState.doorsOpen && distToNearest < 18) {
+                const boardingPanel = document.getElementById('boarding-panel');
+                boardingPanel.classList.remove('hidden');
+
+                if (!gameState.servicedStations.has(nearestIdx)) {
+                    gameState.boardingProgress += dt * 38; // يستغرق ~2.6 ثانية
+
+                    // تحريك مجسمات الركاب المنتظرين نحو باب الترام
+                    stationObj.passengers.forEach((p, idx) => {
+                        if (!p.boarded && gameState.boardingProgress > (idx + 1) * 18) {
+                            p.boarded = true;
+                            p.mesh.visible = false;
+                            audioEngine.playTicketChime();
+                        } else if (!p.boarded) {
+                            p.mesh.position.x = THREE.MathUtils.lerp(p.mesh.position.x, -1.5, dt * 2.5);
+                            p.mesh.position.z = THREE.MathUtils.lerp(p.mesh.position.z, 3.5, dt * 2.5);
+                        }
+                    });
+
+                    const pct = Math.min(100, Math.round(gameState.boardingProgress));
+                    document.getElementById('boarding-percent').innerText = pct + '%';
+                    document.getElementById('boarding-bar').style.width = pct + '%';
+
+                    const alighting = Math.min(gameState.passengers, 3 + (nearestIdx % 4));
+                    const boarding = stationObj.passengers.length;
+                    document.getElementById('boarding-stats').innerText = `ينزل: ${alighting} راكب | يصعد: ${boarding} راكب`;
+
+                    if (gameState.boardingProgress >= 100) {
+                        gameState.servicedStations.add(nearestIdx);
+                        const preset = TRAM_PRESETS[gameState.selectedTram];
+                        gameState.passengers = Math.min(preset.capacity, Math.max(2, gameState.passengers - alighting + boarding));
+                        const earned = boarding * 5; // 5 جنيه للتذكرة
+                        gameState.money += earned;
+
+                        // حساب دقة التوقف عند الرصيف
+                        const accuracyBonus = distToNearest < 5 ? 100 : 90;
+                        gameState.rating = Math.min(100, Math.round((gameState.rating + accuracyBonus) / 2));
+
+                        showToast(`تم تحميل الركاب في ${stationObj.name} (+${earned} ج.م)`, 'أغلق الأبواب وانطلق للمحطة التالية يا أسطى!');
+                        
+                        // إذا وصل لنهاية الخط
+                        if (nearestIdx === totalStations - 1) {
+                            showToast(`مبروك! وصلت لنهاية الخط (${stationObj.name}) 🎉`, 'يمكنك اختيار خط آخر من الخريطة أو مواصلة اللعب الحر');
+                        }
+                    }
+                } else {
+                    document.getElementById('boarding-percent').innerText = '100%';
+                    document.getElementById('boarding-bar').style.width = '100%';
+                    document.getElementById('boarding-stats').innerText = 'اكتمل صعود الركاب — جاهز للانطلاق!';
+                }
+            } else {
+                document.getElementById('boarding-panel').classList.add('hidden');
+            }
+        }
+
+        // ============================================================================
+        // 8. تحديث الكاميرا ثلاثية الأبعاد (من داخل الكابينة / خارجي حر / علوي)
+        // ============================================================================
+        function updateCamera() {
+            if (!tramGroup) return;
+
+            if (gameState.cameraMode === 'cab') {
+                // منظور السائق من داخل الكابينة (First-Person Cab View)
+                const cabZ = tramGroup.position.z + 5.25;
+                camera.position.set(0, 2.38, cabZ);
+                
+                // إمكانية التلفت يميناً ويساراً داخل الكابينة بالماوس/اللمس
+                const lookX = Math.sin(camOrbitYaw - 0.45) * 12;
+                const lookY = 2.1 + Math.sin(camOrbitPitch - 0.28) * 6;
+                camera.lookAt(lookX, lookY, cabZ + 25);
+
+                // تحديث حركة ذراع السرعة وإبرة العداد داخل الكابينة
+                if (cabControllerHandle) {
+                    cabControllerHandle.rotation.y = -(gameState.throttle / 100) * 0.9;
+                }
+                if (cabSpeedNeedle) {
+                    cabSpeedNeedle.rotation.z = -(Math.abs(gameState.speed * 3.6) / 70) * 2.2;
+                }
+            } else if (gameState.cameraMode === 'chase') {
+                // منظور خارجي حر يدور 360 درجة حول الترام
+                const targetX = tramGroup.position.x;
+                const targetY = 2.2;
+                const targetZ = tramGroup.position.z + 1.5;
+
+                const camX = targetX + Math.sin(camOrbitYaw) * Math.cos(camOrbitPitch) * camOrbitDist;
+                const camY = Math.max(1.2, targetY + Math.sin(camOrbitPitch) * camOrbitDist);
+                const camZ = targetZ - Math.cos(camOrbitYaw) * Math.cos(camOrbitPitch) * camOrbitDist;
+
+                camera.position.set(camX, camY, camZ);
+                camera.lookAt(targetX, targetY, targetZ + 2);
+            } else if (gameState.cameraMode === 'top') {
+                // منظور علوي سينمائي لمتابعة الترام والشارع
+                camera.position.set(tramGroup.position.x - 14, 18, tramGroup.position.z - 12);
+                camera.lookAt(tramGroup.position.x + 2, 1.5, tramGroup.position.z + 8);
+            }
+        }
+
+        // ============================================================================
+        // 9. تحديث الواجهة والخريطة المصغرة والكاملة
+        // ============================================================================
+        function updateHUD(speedKmh) {
+            const line = ALEX_LINES[gameState.selectedLine];
+            const preset = TRAM_PRESETS[gameState.selectedTram];
+
+            document.getElementById('speed-value').innerText = Math.round(speedKmh);
+            document.getElementById('hud-tram-num').innerText = preset.number;
+            document.getElementById('hud-line-badge').innerText = line.shortName;
+            document.getElementById('hud-passengers').innerText = gameState.passengers;
+            document.getElementById('hud-money').innerText = gameState.money;
+            document.getElementById('hud-rating').innerText = `⭐ ${gameState.rating}%`;
+
+            const nextStName = line.stations[gameState.nextStationIndex];
+            const nextStZ = gameState.nextStationIndex * gameState.stationSpacing;
+            const dist = Math.max(0, Math.round(nextStZ - gameState.positionZ));
+
+            document.getElementById('hud-next-station').innerText = nextStName;
+            document.getElementById('hud-dist-next').innerText = dist === 0 ? 'في المحطة' : `باقي ${dist} م`;
+
+            const prevStZ = Math.max(0, (gameState.nextStationIndex - 1) * gameState.stationSpacing);
+            const segLen = Math.max(1, nextStZ - prevStZ);
+            const pct = Math.min(100, Math.max(0, ((gameState.positionZ - prevStZ) / segLen) * 100));
+            document.getElementById('hud-station-progress').style.width = `${pct}%`;
+
+            // رسم الخريطة المصغرة (Mini-Map)
+            drawMiniMap();
+        }
+
+        function drawMiniMap() {
+            const canvas = document.getElementById('minimap-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const line = ALEX_LINES[gameState.selectedLine];
+            const totalLen = (line.stations.length - 1) * gameState.stationSpacing;
+            const progress = THREE.MathUtils.clamp(gameState.positionZ / Math.max(1, totalLen), 0, 1);
+
+            // خط المسار
+            ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(18, h / 2 + 6);
+            ctx.lineTo(w - 18, h / 2 + 6);
+            ctx.stroke();
+
+            // الجزء المقطوع
+            ctx.strokeStyle = line.color;
+            ctx.beginPath();
+            ctx.moveTo(18, h / 2 + 6);
+            ctx.lineTo(18 + (w - 36) * progress, h / 2 + 6);
+            ctx.stroke();
+
+            // نقاط المحطات
+            line.stations.forEach((st, idx) => {
+                const sx = 18 + (w - 36) * (idx / Math.max(1, line.stations.length - 1));
+                ctx.fillStyle = idx <= gameState.nextStationIndex ? '#fbbf24' : '#64748b';
+                ctx.beginPath();
+                ctx.arc(sx, h / 2 + 6, 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // مؤشر الترام الحالي
+            const tramX = 18 + (w - 36) * progress;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(tramX, h / 2 + 6, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = 'bold 11px Cairo, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(`خريطة ${line.shortName} (اضغط للتكبير)`, w - 10, 18);
+        }
+
+        // رسم خريطة الإسكندرية الكاملة داخل النافذة المنبثقة
+        function renderFullMap(lineKey) {
+            const line = ALEX_LINES[lineKey || gameState.selectedLine];
+            document.getElementById('map-line-title').innerText = `محطات ${line.name}:`;
+
+            const listEl = document.getElementById('map-stations-list');
+            listEl.innerHTML = '';
+
+            line.stations.forEach((stName, idx) => {
+                const isCurrent = (line.id === gameState.selectedLine && idx === gameState.nextStationIndex);
+                const item = document.createElement('div');
+                item.className = `flex items-center justify-between p-2.5 rounded-xl border ${isCurrent ? 'bg-amber-500/20 border-amber-400' : 'bg-slate-800/70 border-white/10'} hover:border-cyan-400 transition`;
+                item.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-black ${isCurrent ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-white'}">${idx + 1}</span>
+                        <span class="font-bold text-sm text-white">${stName}</span>
+                    </div>
+                    <button onclick="teleportToStation('${line.id}', ${idx})" class="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold cursor-pointer">
+                        انتقال هنا 🚋
+                    </button>
+                `;
+                listEl.appendChild(item);
+            });
+
+            // رسم خريطة الإسكندرية الساحلية على Canvas
+            const canvas = document.getElementById('fullmap-canvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            // البحر المتوسط (أعلى الخريطة)
+            ctx.fillStyle = '#0c4a6e';
+            ctx.fillRect(0, 0, w, 95);
+            ctx.fillStyle = '#7dd3fc';
+            ctx.font = 'bold 14px Cairo, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('🌊 البحر الأبيض المتوسط (كورنيش الإسكندرية) 🌊', w / 2, 45);
+
+            // اليابسة (مدينة الإسكندرية)
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(0, 95, w, h - 95);
+
+            // خط الساحل
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, 95);
+            ctx.quadraticCurveTo(w * 0.4, 85, w, 105);
+            ctx.stroke();
+
+            // رسم خطوط الترام الثلاثة على خريطة الإسكندرية
+            // 1. خط الرمل (أزرق سماوي موازي للساحل)
+            ctx.strokeStyle = '#06b6d4';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(95, 130);
+            ctx.lineTo(345, 120);
+            ctx.stroke();
+
+            // 2. خط بحري ورأس التين (أحمر غرباً)
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(25, 115);
+            ctx.lineTo(95, 130);
+            ctx.stroke();
+
+            // 3. خط محرم بيه والنزهة (أصفر جنوباً)
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(95, 130);
+            ctx.lineTo(110, 210);
+            ctx.lineTo(240, 255);
+            ctx.stroke();
+
+            // أسماء المعالم الرئيسية على الخريطة
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 11px Cairo, sans-serif';
+            ctx.fillText('رأس التين', 40, 105);
+            ctx.fillText('محطة الرمل', 100, 120);
+            ctx.fillText('سيدي جابر', 220, 112);
+            ctx.fillText('فيكتوريا', 345, 110);
+            ctx.fillText('محطة مصر', 80, 195);
+            ctx.fillText('محرم بيه', 115, 232);
+            ctx.fillText('الحضرة والنزهة', 245, 275);
+        }
+
+        // ============================================================================
+        // 10. تفاعلات اللاعب وأدوات التحكم
+        // ============================================================================
+        function selectTramPreset(key) {
+            gameState.selectedTram = key;
+            document.querySelectorAll('.tram-card').forEach(el => {
+                el.classList.remove('border-amber-400', 'bg-gradient-to-l', 'from-red-950/80', 'to-slate-800/90');
+                el.classList.add('border-white/10', 'bg-slate-800/60');
+                el.querySelector('.check-badge').classList.add('hidden');
+            });
+            const activeCard = document.getElementById(`card-tram-${key}`);
+            activeCard.classList.remove('border-white/10', 'bg-slate-800/60');
+            activeCard.classList.add('border-amber-400', 'bg-slate-800/90');
+            activeCard.querySelector('.check-badge').classList.remove('hidden');
+        }
+
+        function selectLinePreset(key) {
+            gameState.selectedLine = key;
+            document.querySelectorAll('.line-card').forEach(el => {
+                el.classList.remove('border-cyan-400', 'bg-cyan-950/50');
+                el.classList.add('border-white/10', 'bg-slate-800/60');
+            });
+            const activeCard = document.getElementById(`card-line-${key}`);
+            activeCard.classList.remove('border-white/10', 'bg-slate-800/60');
+            activeCard.classList.add('border-cyan-400', 'bg-cyan-950/50');
+        }
+
+        function setWeatherTime(mode) {
+            gameState.weatherTime = mode;
+            document.querySelectorAll('.time-btn').forEach(b => {
+                b.classList.remove('bg-amber-500', 'text-slate-950');
+                b.classList.add('bg-slate-800', 'text-slate-300');
+            });
+            const btn = document.getElementById(`time-btn-${mode}`);
+            if (btn) {
+                btn.classList.remove('bg-slate-800', 'text-slate-300');
+                btn.classList.add('bg-amber-500', 'text-slate-950');
+            }
+            applyWeatherLighting();
+        }
+
+        function cycleWeatherTime() {
+            const order = ['day', 'sunset', 'night'];
+            const next = order[(order.indexOf(gameState.weatherTime) + 1) % order.length];
+            setWeatherTime(next);
+        }
+
+        function applyWeatherLighting() {
+            if (!scene) return;
+            const iconEl = document.getElementById('hud-time-icon');
+            if (gameState.weatherTime === 'day') {
+                scene.background = new THREE.Color(0x87ceeb);
+                scene.fog.color.setHex(0x87ceeb);
+                ambientLight.intensity = 0.85;
+                sunLight.intensity = 1.15;
+                sunLight.color.setHex(0xfff5e4);
+                if (iconEl) iconEl.innerText = '☀️';
+            } else if (gameState.weatherTime === 'sunset') {
+                scene.background = new THREE.Color(0xf97316);
+                scene.fog.color.setHex(0xfb923c);
+                ambientLight.intensity = 0.65;
+                sunLight.intensity = 0.95;
+                sunLight.color.setHex(0xfdba74);
+                if (iconEl) iconEl.innerText = '🌅';
+            } else {
+                scene.background = new THREE.Color(0x090d16);
+                scene.fog.color.setHex(0x090d16);
+                ambientLight.intensity = 0.32;
+                sunLight.intensity = 0.25;
+                sunLight.color.setHex(0x93c5fd);
+                if (iconEl) iconEl.innerText = '🌙';
+            }
+        }
+
+        function startGame() {
+            audioEngine.init();
+            audioEngine.playBell();
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('hud-overlay').classList.remove('hidden');
+
+            gameState.started = true;
+            gameState.positionZ = 0;
+            gameState.speed = 0;
+            gameState.servicedStations.clear();
+
+            buildLineStations();
+            buildPlayerTram(gameState.selectedTram);
+            applyWeatherLighting();
+
+            const firstStation = ALEX_LINES[gameState.selectedLine].stations[0];
+            showToast(`أهلاً بك يا أسطى مازن في ${firstStation}!`, 'اضغط على الجرس 🔔 وحرّك ذراع السرعة للانطلاق');
+        }
+
+        function onThrottleInput(val) {
+            gameState.throttle = parseInt(val, 10);
+            const label = document.getElementById('throttle-label');
+            if (gameState.throttle > 10) {
+                label.innerText = `سرعة للأمام (${gameState.throttle}%)`;
+                label.className = 'text-emerald-400';
+            } else if (gameState.throttle < -10) {
+                label.innerText = `فرملة (${Math.abs(gameState.throttle)}%)`;
+                label.className = 'text-red-400';
+            } else {
+                label.innerText = 'وضع التوقف (N)';
+                label.className = 'text-amber-300';
+            }
+        }
+
+        function setThrottlePreset(val) {
+            const slider = document.getElementById('throttle-slider');
+            slider.value = val;
+            onThrottleInput(val);
+        }
+
+        function ringTramBell() {
+            audioEngine.playBell();
+            const btn = document.getElementById('btn-bell');
+            btn.classList.add('scale-90');
+            setTimeout(() => btn.classList.remove('scale-90'), 150);
+        }
+
+        function toggleDoors() {
+            if (Math.abs(gameState.speed * 3.6) > 2.5) {
+                showToast('تنبيه أمان ⚠️', 'يجب تهدئة السرعة والتوقف أولاً قبل فتح الأبواب!');
+                return;
+            }
+            gameState.doorsOpen = !gameState.doorsOpen;
+            gameState.boardingProgress = 0;
+            audioEngine.playDoorSound(gameState.doorsOpen);
+
+            const pill = document.getElementById('door-status-pill');
+            const btnText = document.getElementById('btn-doors-text');
+            if (gameState.doorsOpen) {
+                pill.innerText = 'مفتوحة 🔓';
+                pill.className = 'mt-1 px-2 py-0.2 rounded-full text-[9px] font-bold bg-amber-500/30 text-amber-300 border border-amber-400';
+                btnText.innerText = 'إغلاق الأبواب';
+            } else {
+                pill.innerText = 'مغلقة 🔒';
+                pill.className = 'mt-1 px-2 py-0.2 rounded-full text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                btnText.innerText = 'فتح الأبواب';
+            }
+        }
+
+        function cycleCameraMode() {
+            const modes = ['cab', 'chase', 'top'];
+            const labels = {
+                cab: 'منظور الكابينة',
+                chase: 'خارجي حر 3D',
+                top: 'منظور علوي'
+            };
+            const next = modes[(modes.indexOf(gameState.cameraMode) + 1) % modes.length];
+            gameState.cameraMode = next;
+            document.getElementById('btn-camera-text').innerText = labels[next];
+        }
+
+        function toggleHeadlight() {
+            gameState.headlightOn = !gameState.headlightOn;
+            if (headlightBeam) headlightBeam.visible = gameState.headlightOn;
+            if (headlightBulbMat) {
+                headlightBulbMat.color.setHex(gameState.headlightOn ? 0xfffae0 : 0x334155);
+            }
+        }
+
+        function toggleMapModal() {
+            const modal = document.getElementById('map-modal');
+            modal.classList.toggle('hidden');
+            if (!modal.classList.contains('hidden')) {
+                renderFullMap(gameState.selectedLine);
+            }
+        }
+
+        function toggleGarageModal() {
+            document.getElementById('garage-modal').classList.toggle('hidden');
+        }
+
+        function switchTramInGame(tramKey) {
+            gameState.selectedTram = tramKey;
+            buildPlayerTram(tramKey);
+            audioEngine.playBell();
+            toggleGarageModal();
+            showToast(`تم التبديل إلى ${TRAM_PRESETS[tramKey].name}`, 'استمتع بالقيادة يا أسطى مازن!');
+        }
+
+        function switchLineInGame(lineKey) {
+            gameState.selectedLine = lineKey;
+            gameState.positionZ = 0;
+            gameState.speed = 0;
+            gameState.doorsOpen = false;
+            gameState.servicedStations.clear();
+            setThrottlePreset(0);
+            buildLineStations();
+            buildPlayerTram(gameState.selectedTram);
+            toggleGarageModal();
+            showToast(`انتقلت إلى ${ALEX_LINES[lineKey].name}`, `المحطة الحالية: ${ALEX_LINES[lineKey].stations[0]}`);
+        }
+
+        function teleportToStation(lineKey, stationIndex) {
+            if (lineKey !== gameState.selectedLine) {
+                gameState.selectedLine = lineKey;
+                buildLineStations();
+                buildPlayerTram(gameState.selectedTram);
+            }
+            gameState.positionZ = stationIndex * gameState.stationSpacing;
+            gameState.speed = 0;
+            setThrottlePreset(0);
+            toggleMapModal();
+            const stName = ALEX_LINES[lineKey].stations[stationIndex];
+            showToast(`وصلت إلى محطة ${stName}`, 'افتح الأبواب لاستقبال الركاب أو انطلق بالرحلة');
+        }
+
+        let toastTimer = null;
+        function showToast(title, subtitle) {
+            const banner = document.getElementById('toast-banner');
+            document.getElementById('toast-title').innerText = title;
+            document.getElementById('toast-subtitle').innerText = subtitle;
+            banner.classList.remove('hidden');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 4000);
+        }
+
+        // التحكم بالكاميرا بالماوس واللمس
+        function setupCameraControls(canvas) {
+            canvas.addEventListener('mousedown', e => {
+                isDraggingCamera = true;
+                prevMouseX = e.clientX;
+                prevMouseY = e.clientY;
+            });
+            window.addEventListener('mouseup', () => isDraggingCamera = false);
+            window.addEventListener('mousemove', e => {
+                if (!isDraggingCamera) return;
+                const dx = e.clientX - prevMouseX;
+                const dy = e.clientY - prevMouseY;
+                prevMouseX = e.clientX;
+                prevMouseY = e.clientY;
+                camOrbitYaw -= dx * 0.007;
+                camOrbitPitch = THREE.MathUtils.clamp(camOrbitPitch + dy * 0.006, 0.05, 1.15);
+            });
+
+            canvas.addEventListener('touchstart', e => {
+                if (e.touches.length === 1) {
+                    isDraggingCamera = true;
+                    prevMouseX = e.touches[0].clientX;
+                    prevMouseY = e.touches[0].clientY;
+                }
+            }, { passive: true });
+            canvas.addEventListener('touchend', () => isDraggingCamera = false);
+            canvas.addEventListener('touchmove', e => {
+                if (!isDraggingCamera || e.touches.length !== 1) return;
+                const dx = e.touches[0].clientX - prevMouseX;
+                const dy = e.touches[0].clientY - prevMouseY;
+                prevMouseX = e.touches[0].clientX;
+                prevMouseY = e.touches[0].clientY;
+                camOrbitYaw -= dx * 0.008;
+                camOrbitPitch = THREE.MathUtils.clamp(camOrbitPitch + dy * 0.007, 0.05, 1.15);
+            }, { passive: true });
+
+            canvas.addEventListener('wheel', e => {
+                camOrbitDist = THREE.MathUtils.clamp(camOrbitDist + e.deltaY * 0.01, 7, 32);
+            }, { passive: true });
+        }
+
+        function onKeyDown(e) {
+            if (!gameState.started) return;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                ringTramBell();
+            } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+                setThrottlePreset(Math.min(100, gameState.throttle + 20));
+            } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                setThrottlePreset(Math.max(-100, gameState.throttle - 25));
+            } else if (e.code === 'KeyD') {
+                toggleDoors();
+            } else if (e.code === 'KeyC') {
+                cycleCameraMode();
+            } else if (e.code === 'KeyM') {
+                toggleMapModal();
+            }
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // حلقة الرسم الرئيسية (Animation Loop)
+        let lastFrameTime = performance.now();
+        function animate() {
+            requestAnimationFrame(animate);
+            const now = performance.now();
+            const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+
+            updateSimulation(dt);
+            updateCamera();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            initThreeJS();
+            animate();
+        };
+    </script>
+</body>
+</html>
